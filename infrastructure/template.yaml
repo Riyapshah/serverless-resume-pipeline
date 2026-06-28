@@ -1,0 +1,67 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Serverless Resume Processing Pipeline
+
+Globals:
+  Function:
+    Runtime: python3.11
+    Timeout: 60
+    MemorySize: 512
+    Environment:
+      Variables:
+        MONGODB_URI: !Ref MongoDBUri
+        OPENAI_API_KEY: !Ref OpenAIApiKey
+
+Parameters:
+  MongoDBUri:
+    Type: String
+    NoEcho: true
+  OpenAIApiKey:
+    Type: String
+    NoEcho: true
+  ResumeBucketName:
+    Type: String
+    Default: my-resume-pipeline-bucket
+
+Resources:
+  ResumeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref ResumeBucketName
+
+  IngestionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambdas/ingestion/
+      Handler: handler.handler
+      Events:
+        S3Upload:
+          Type: S3
+          Properties:
+            Bucket: !Ref ResumeBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: resumes/
+      Environment:
+        Variables:
+          EXTRACTION_FUNCTION_ARN: !GetAtt ExtractionFunction.Arn
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref ResumeBucketName
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ExtractionFunction
+
+  ExtractionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambdas/extraction/
+      Handler: handler.handler
+
+  EmbeddingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambdas/embedding/
+      Handler: handler.handler

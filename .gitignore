@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.env
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+faiss_index/
+credentials/
+*.log
+.terraform/
+*.tfstate
+*.tfstate.backup
